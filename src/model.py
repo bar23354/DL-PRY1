@@ -39,13 +39,10 @@ class MLPConfig:
     epochs: int = 300
     batch_size: int = 128
     loss: str = "mse"          # "mse" | "huber"
-    # Peso por muestra = (y/mediana)^weight_power. Con target log, un error relativo
-    # cuesta lo mismo arriba que abajo; en dolares no. weight_power=2 alinea la
-    # perdida con el RMSE en dolares (metodo delta: dy ~ y * d(log y)).
+    # Peso por muestra = (y/mediana)^weight_power. Medido y descartado (ablacion A3).
     weight_power: float = 0.0
     patience: int = 80
-    # EMA medida y descartada: no mejora el logRMSE (0.1285 vs 0.1291) y cuadruplica
-    # el tiempo de entrenamiento. Se deja como knob para la tabla de ablaciones.
+    # EMA medida y descartada (ablacion A4): no mejora y cuadruplica el tiempo.
     ema_decay: float = 0.0
     log_target: bool = True
     scale_target: bool = True  # sin esto el MLP no converge (ver iteracion 1 vs 2)
@@ -65,8 +62,7 @@ class TargetScaler:
 
     def fit(self, y: np.ndarray) -> "TargetScaler":
         y = np.asarray(y, dtype=float)
-        # Se acotan las predicciones al rango plausible: una sola extrapolacion
-        # descontrolada arruina el RMSE en dolares.
+        # Rango plausible: una sola extrapolacion descontrolada arruina el RMSE.
         self.lo_, self.hi_ = y.min() * 0.5, y.max() * 1.5
         z = np.log1p(y) if self.log else y
         self.mu_ = float(z.mean()) if self.scale else 0.0
@@ -106,7 +102,6 @@ class WideDeepMLP(nn.Module):
                 layers.append(nn.BatchNorm1d(h))
             layers.append(act())
             if cfg.dropout > 0:
-                # Menos dropout conforme se avanza: las capas finales ya son estrechas.
                 layers.append(nn.Dropout(cfg.dropout / (i + 1)))
             prev = h
         layers.append(nn.Linear(prev, 1))
@@ -147,7 +142,6 @@ class MLPRegressor:
             ema = copy.deepcopy(model)
             for p in ema.parameters():
                 p.requires_grad_(False)
-        # Sin EMA se evalua el modelo directamente y se ahorra una copia por paso.
         evaluated = ema if use_ema else model
 
         opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
@@ -176,9 +170,8 @@ class MLPRegressor:
                    "train_rmse_usd": rmse(y, self.scaler_.inverse(pz_tr))}
             if has_val:
                 pz = self._raw_predict(evaluated, Xv)
-                # Se selecciona por logRMSE, no por dolares: el RMSE en dolares varia
-                # +-$5k solo por como caiga el split, asi que seleccionar por el es
-                # ajustar a ruido. El logRMSE es estable entre splits.
+                # La epoca se elige en escala log: el error en dolares varia +-$6k solo
+                # por como caiga el split. El modelo final es el mismo con ambos criterios.
                 row["val_rmse_z"] = va = rmse(zv, pz)
                 row["val_rmse_usd"] = rmse(y_val, self.scaler_.inverse(pz))
                 if va < best - 1e-5:

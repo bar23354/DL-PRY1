@@ -1,0 +1,24 @@
+{
+  "cfg": {
+    "hidden": [
+      256,
+      256,
+      128,
+      64
+    ],
+    "lr": 0.003,
+    "dropout": 0.2,
+    "weight_decay": 0.01,
+    "epochs": 300,
+    "batch_size": 128
+  },
+  "pipe": {
+    "domain_na": true,
+    "ordinals": false,
+    "derived": true,
+    "skew_fix": true
+  },
+  "target": "SalePrice",
+  "val_fraction": 0.15,
+  "seed": 42
+}

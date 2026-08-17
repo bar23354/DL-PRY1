@@ -1,0 +1,35 @@
+{
+  "modelo_final": "MLP unico (iteracion 9)",
+  "config": {
+    "hidden": [
+      256,
+      256,
+      128,
+      64
+    ],
+    "lr": 0.003,
+    "dropout": 0.2,
+    "weight_decay": 0.01,
+    "epochs": 300,
+    "batch_size": 128
+  },
+  "cv_5fold_rmse_usd": 27401.951690368922,
+  "cv_5fold_rmse_log": 0.12293094560984226,
+  "cv_5fold_rmse_usd_std": 6262.701642713903,
+  "cv_5fold_rmse_train_log": 0.023858597506069064,
+  "holdout_rmse_usd": 17066.21056116727,
+  "holdout_rmse_log": 0.10503909898404401,
+  "holdout_n": 176,
+  "mejor_epoca": 103,
+  "epocas_corridas": 184,
+  "n_features": 301,
+  "ensemble_medido_no_usado": 26989.91600874348,
+  "blend_medido_no_usado": {
+    "rmse_usd": 26063.990873008323,
+    "rmse_log": 0.11925127978086851,
+    "w_mlp": 0.55,
+    "w_ridge": 0.0,
+    "w_gbm": 0.45
+  },
+  "minutos": 16.0
+}

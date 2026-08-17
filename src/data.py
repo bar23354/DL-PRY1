@@ -13,7 +13,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 TARGET = "SalePrice"
 ID = "Id"
 
-# Escalas ordinales: el one-hot destruiria el orden Ex > Gd > TA > Fa > Po.
+# Escalas ordinales (probadas y descartadas: ver iteracion 5).
 _QUAL = {"None": 0, "Po": 1, "Fa": 2, "TA": 3, "Gd": 4, "Ex": 5}
 ORDINAL_MAPS = {
     "ExterQual": _QUAL, "ExterCond": _QUAL, "BsmtQual": _QUAL, "BsmtCond": _QUAL,
@@ -45,16 +45,44 @@ NA_MEANS_ZERO = [
     "BsmtFullBath", "BsmtHalfBath", "GarageCars", "GarageArea",
 ]
 
-# Los dos outliers clasicos de Ames: casas >4600 sqft vendidas como 'Partial' a ~$170k.
-KNOWN_OUTLIER_IDS = [524, 1299]
+# Precio >4 desviaciones por debajo de lo predicho por una regresion precio~GrLivArea.
+# Solo para diagnostico y la ablacion A1; el modelo final los incluye.
+OUTLIER_IDS = [524, 1299]
+KNOWN_OUTLIER_IDS = OUTLIER_IDS   # alias retrocompatible
+
+
+def _read_any(path) -> pd.DataFrame:
+    """Lee CSV o Excel probando separadores y codificaciones explicitos.
+
+    Se evita sep=None: con pocas columnas el detector automatico de pandas llega a
+    elegir una letra como separador y parte los encabezados.
+    """
+    p = str(path)
+    if p.lower().endswith((".xlsx", ".xls")):
+        return pd.read_excel(p)
+    best = None
+    for enc in ("utf-8", "latin-1"):
+        for sep in (",", ";", "\t", "|"):
+            try:
+                df = pd.read_csv(p, sep=sep, encoding=enc)
+            except (UnicodeDecodeError, pd.errors.ParserError):
+                continue
+            if best is None or df.shape[1] > best.shape[1]:
+                best = df
+        if best is not None and best.shape[1] > 1:
+            break
+    if best is None:
+        raise SystemExit(f"No se pudo leer {p}")
+    return best
 
 
 def load_raw(path: str) -> pd.DataFrame:
-    """Lee el CSV y normaliza los strings categoricos."""
-    df = pd.read_csv(path)
+    """Lee el dataset y normaliza los strings categoricos."""
+    df = _read_any(path)
+    df.columns = [str(c).strip() for c in df.columns]
     for col in df.select_dtypes(include="object").columns:
-        # El CSV entregado trae valores como "'Wd Sdng'"; sin esto el test que
-        # venga sin comillas caeria entero en categorias desconocidas.
+        # El CSV trae valores como "'Wd Sdng'"; sin normalizar, un test sin comillas
+        # caeria entero en categorias desconocidas.
         df[col] = df[col].str.strip().str.strip("'\"").str.strip()
     return df
 
@@ -146,7 +174,9 @@ class FeatureBuilder(BaseEstimator, TransformerMixin):
         for col in getattr(self, "skewed_cols_", []):
             if col in df:
                 df[col] = np.log1p(df[col].clip(lower=0))
-        return df.replace([np.inf, -np.inf], np.nan)
+        num = df.select_dtypes(include=np.number).columns
+        df[num] = df[num].replace([np.inf, -np.inf], np.nan)
+        return df
 
 
 def make_preprocessor(min_frequency: int = 5) -> ColumnTransformer:
