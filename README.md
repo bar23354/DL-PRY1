@@ -1,5 +1,5 @@
-# Proyecto #1 — Competencia de Modelación (CC3092 Deep Learning)
-
+# Proyecto #1: Competencia de Modelación
+Universidad del Valld de Guatemala - CC3092 Deep Learning)
 Roberto Barreda #23354
 
 MLP en PyTorch para predecir `SalePrice`. Métrica: RMSE.
@@ -18,13 +18,6 @@ Corre EDA, iteraciones, búsqueda de hiperparámetros y entrena el modelo final 
 
 ```bash
 python predict.py --test data/test.csv
-```
-
-Genera `outputs/predictions.csv` con columnas `Id,SalePrice`. Si el archivo incluye
-`SalePrice`, reporta el RMSE. Si los precios reales vienen aparte, usar `--truth`.
-
-```bash
-python score.py --pred predictions.csv --truth respuestas.csv
 ```
 
 Calcula el RMSE uniendo por `Id`. No depende del modelo.
